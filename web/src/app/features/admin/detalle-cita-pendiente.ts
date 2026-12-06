@@ -1,21 +1,20 @@
-import { Component, computed, DestroyRef, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { AgendaApi } from '../../core/agenda.api';
-import { ErrorApi, mensajeDeError } from '../../core/errores';
-import { CitaPendiente, ETIQUETA_SOLICITUD, EstadoSolicitud } from '../../core/models';
+import { CitaPendiente, DatosAgenda, ETIQUETA_SOLICITUD, EstadoSolicitud } from '../../core/models';
 import { fechaHoraBogota } from '../../core/tiempo';
-import { valorDe } from '../../shared/eventos-formulario';
+import { AvisoWhatsapp } from './aviso-whatsapp';
 import { enlaceLlamada, enlaceWhatsApp, telefonoParaLlamar } from './contacto';
+import { GestionEstado } from './gestion-estado';
 
 /**
  * Panel de una cita abierta del bot (lo que la persona pidió y cómo contactarla) con el cambio de estado con el
- * que el administrador lleva su gestión. Cambiar el estado no crea la cita ni avisa a la persona.
+ * que el administrador lleva su gestión. «Agendada» pide fecha, hora y profesional y avisa por WhatsApp.
  */
 @Component({
   selector: 'app-detalle-cita-pendiente',
-  imports: [MatButtonModule, MatIconModule],
+  imports: [MatButtonModule, MatIconModule, GestionEstado, AvisoWhatsapp],
   host: { class: 'detalle-panel' },
   template: `
     @let c = cita();
@@ -38,22 +37,14 @@ import { enlaceLlamada, enlaceWhatsApp, telefonoParaLlamar } from './contacto';
       </a>
     </div>
 
-    @if (error()) {
-      <div class="aviso aviso--error" role="alert">{{ error() }}</div>
-    }
-    <form class="gestion" (submit)="$event.preventDefault(); guardar()">
-      <div class="campo">
-        <label for="d-estado">Estado de la gestión</label>
-        <select id="d-estado" [disabled]="ocupado()" (change)="elegir(valor($event))">
-          @for (e of estados; track e.valor) {
-            <option [value]="e.valor" [selected]="estado() === e.valor">{{ e.texto }}</option>
-          }
-        </select>
-      </div>
-      <button mat-flat-button type="submit" [disabled]="ocupado() || estado() === c.estado">
-        {{ ocupado() ? 'Guardando…' : 'Guardar estado' }}
-      </button>
-    </form>
+    <app-gestion-estado
+      [estado]="c.estado"
+      [etiquetas]="etiqueta"
+      [guardar]="guardar"
+      [agendar]="agendar"
+      (cambiada)="cambiada.emit()"
+    />
+    <app-aviso-whatsapp origen="cita" [origenId]="c.id" [version]="c.estado + (c.notas ?? '')" />
 
     <dl class="datos">
       <div><dt>Servicio</dt>
@@ -93,62 +84,26 @@ import { enlaceLlamada, enlaceWhatsApp, telefonoParaLlamar } from './contacto';
       <h3>Notas</h3>
       <p class="destacado destacado__texto">{{ c.notas }}</p>
     }
-    <p class="ayuda">Cambiar el estado no crea la cita en la agenda ni envía un mensaje a la persona.</p>
+    <p class="ayuda">Marcar «Agendada» avisa a la persona, pero no crea la cita en el calendario de ningún especialista.</p>
   `,
 })
 export class DetalleCitaPendiente {
   readonly cita = input.required<CitaPendiente>();
   /** Se guardó el estado (o lo que se veía ya no era lo guardado): hay que volver a consultar. */
   readonly cambiada = output<void>();
-  /** Mientras guarda, la pantalla no deja cambiar de solicitud. */
-  readonly ocupado = signal(false);
 
   private readonly api = inject(AgendaApi);
-  private readonly aviso = inject(MatSnackBar);
-  private readonly destruccion = inject(DestroyRef);
+  private readonly gestion = viewChild(GestionEstado);
+  /** Mientras guarda, la pantalla no deja cambiar de solicitud. */
+  readonly ocupado = computed(() => this.gestion()?.ocupado() ?? false);
 
-  protected readonly valor = valorDe;
   protected readonly fecha = fechaHoraBogota;
   protected readonly etiqueta = ETIQUETA_SOLICITUD;
-  protected readonly estados = (Object.keys(ETIQUETA_SOLICITUD) as EstadoSolicitud[]).map((valor) => ({ valor, texto: ETIQUETA_SOLICITUD[valor] }));
 
   protected readonly llamar = computed(() => enlaceLlamada(this.cita()));
   protected readonly whatsapp = computed(() => enlaceWhatsApp(this.cita()));
   protected readonly telefono = computed(() => telefonoParaLlamar(this.cita()));
 
-  /** Aparte para que una recarga sin cambio de estado no borre lo elegido en la lista. */
-  private readonly estadoGuardado = computed(() => this.cita().estado);
-  protected readonly estado = linkedSignal(() => this.estadoGuardado());
-  protected readonly error = signal<string | null>(null);
-
-  protected elegir(estado: string): void {
-    this.estado.set(estado as EstadoSolicitud);
-  }
-
-  protected async guardar(): Promise<void> {
-    const { id, estado: actual } = this.cita();
-    const nuevo = this.estado();
-    if (this.ocupado() || nuevo === actual) return;
-    this.ocupado.set(true);
-    this.error.set(null);
-    try {
-      await this.api.cambiarEstadoCitaPendiente(id, actual, nuevo);
-      this.terminar(`Estado actualizado a «${ETIQUETA_SOLICITUD[nuevo]}».`);
-    } catch (e) {
-      // Si lo que se ve ya no es lo que hay guardado, se avisa y se vuelve a consultar.
-      if (e instanceof ErrorApi && (e.codigo === 'status_changed' || e.codigo === 'request_not_found')) {
-        this.terminar(e.message);
-      } else {
-        this.error.set(mensajeDeError(e));
-      }
-    } finally {
-      this.ocupado.set(false);
-    }
-  }
-
-  private terminar(mensaje: string): void {
-    this.aviso.open(mensaje, 'Cerrar', { duration: 5000 });
-    // Si se salió de la pantalla mientras guardaba, ya no hay a quién avisar.
-    if (!this.destruccion.destroyed) this.cambiada.emit();
-  }
+  protected readonly guardar = (actual: EstadoSolicitud, nuevo: EstadoSolicitud) => this.api.cambiarEstadoCitaPendiente(this.cita().id, actual, nuevo);
+  protected readonly agendar = (actual: EstadoSolicitud, datos: DatosAgenda) => this.api.agendarSolicitud(this.cita().id, 'cita', actual, datos);
 }

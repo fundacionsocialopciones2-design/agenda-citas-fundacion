@@ -2,8 +2,9 @@ import { Component, computed, inject, input, output, viewChild } from '@angular/
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { AgendaApi } from '../../core/agenda.api';
-import { ETIQUETA_SOLICITUD, EstadoSolicitud, SolicitudAsesoria } from '../../core/models';
+import { DatosAgenda, ETIQUETA_SOLICITUD, EstadoSolicitud, SolicitudAsesoria } from '../../core/models';
 import { fechaHoraBogota } from '../../core/tiempo';
+import { AvisoWhatsapp } from './aviso-whatsapp';
 import { enlaceLlamada, enlaceWhatsApp, telefonoParaLlamar } from './contacto';
 import { GestionEstado } from './gestion-estado';
 import { destinoAsesoria } from './pestanas-gestion';
@@ -11,7 +12,7 @@ import { destinoAsesoria } from './pestanas-gestion';
 /** Panel con la información de una solicitud de asesoría y el cambio de su estado. El «detalle» del caso puede ser sensible. */
 @Component({
   selector: 'app-detalle-solicitud',
-  imports: [MatButtonModule, MatIconModule, GestionEstado],
+  imports: [MatButtonModule, MatIconModule, GestionEstado, AvisoWhatsapp],
   host: { class: 'detalle-panel' },
   template: `
     @let s = solicitud();
@@ -38,8 +39,10 @@ import { destinoAsesoria } from './pestanas-gestion';
       [etiquetas]="etiqueta"
       [destino]="destino"
       [guardar]="guardar"
+      [agendar]="agendar"
       (cambiada)="cambiada.emit()"
     />
+    <app-aviso-whatsapp origen="servicio" [origenId]="s.id" [version]="s.estado + (s.notas ?? '')" />
     <dl class="datos">
       <div><dt>Asesoría</dt>
       <dd>{{ s.servicio }}</dd></div>
@@ -95,6 +98,7 @@ export class DetalleSolicitud {
   readonly ocupado = computed(() => this.gestion()?.ocupado() ?? false);
 
   protected readonly guardar = (actual: EstadoSolicitud, nuevo: EstadoSolicitud) => this.api.cambiarEstadoAsesoria(this.solicitud().id, actual, nuevo);
+  protected readonly agendar = (actual: EstadoSolicitud, datos: DatosAgenda) => this.api.agendarSolicitud(this.solicitud().id, 'servicio', actual, datos);
   protected readonly llamar = computed(() => enlaceLlamada(this.solicitud()));
   protected readonly whatsapp = computed(() => enlaceWhatsApp(this.solicitud()));
   protected readonly telefono = computed(() => telefonoParaLlamar(this.solicitud()));

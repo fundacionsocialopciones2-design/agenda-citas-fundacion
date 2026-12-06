@@ -1,0 +1,34 @@
+# Publicación en HostGator (Apache). Se copia solo a dist/web/browser al compilar.
+
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Siempre por HTTPS.
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !https
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # Las rutas de la aplicación (/ingresar, /restablecer...) cargan index.html.
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^ index.html [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  # El hash 'sha256-...' autoriza el script del modo oscuro de index.html: si ese script cambia, hay que recalcularlo.
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-npmMoWOYus4n0jeemwu0lQJCxXZeWYgKYfSZGQUX7BM='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://mibnstzninkpzmlrvlro.supabase.co wss://mibnstzninkpzmlrvlro.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set Referrer-Policy "no-referrer"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+
+  # index.html se revisa siempre; los archivos con hash se guardan un año.
+  <FilesMatch "\.html$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <FilesMatch "-[A-Za-z0-9_-]{8}\.(js|css)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+</IfModule>

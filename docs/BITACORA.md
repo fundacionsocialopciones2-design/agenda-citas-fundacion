@@ -305,14 +305,84 @@ Código: `core/` (modelos, sesión, guards, acceso a datos), `shared/` (marco, e
 - Corregido de paso: en celular la «lista + detalle» se salía de la pantalla.
 - 129/129 pruebas y compilación correcta.
 
+### Error al arrancar el servidor de desarrollo (26 nov)
+- Síntoma: `EPERM: operation not permitted, rename …\.angular\cache\…\vite\deps_temp_* -> deps` y en el navegador «504 Outdated Optimize Dep».
+- Se reprodujo con la caché recién borrada: algo bloquea la carpeta temporal. Causa **probable, no demostrada**: el antivirus ReasonLabs (RAV), activo en el equipo.
+- Solución aplicada: `serve.options.prebundle: false` en [angular.json](../web/angular.json) (solo afecta al desarrollo). Verificado con `npm start`: /ingresar y /recuperar cargan sin peticiones fallidas.
+- Opcional: excluir la carpeta del proyecto en el antivirus y volver a probar sin ese ajuste.
+
+### Menos desplazamiento en las pantallas (26 nov) — frontend
+- **Pedido del usuario:** demasiado scroll en las pestañas; que la lista de la izquierda se vea completa, la ficha sea más pequeña y quede un espacio de 8 px (interpretado como margen inferior, según su captura).
+- Causa: las filas de la lista se ensanchaban con textos largos (barra horizontal) y las dos tarjetas tenían altura limitada con scroll propio.
+- Cambios: sin barras internas (solo desplaza la página); filas que recortan el texto; ficha en columnas (etiqueta sobre el dato); filtros y botones en una fila (Cursos, Asesorías, Agenda pendiente); márgenes y rellenos más pequeños; 8 px al final de cada pantalla.
+- Medido en Chrome sin ventana con datos simulados (1170×700): lista y ficha sin desbordes; en Cursos solo sobran 45 px de página. En Urgencias la ficha es más alta (estado y notas) y la página aún se desplaza. 129/129 pruebas y compilación correcta.
+- **Tarjetas separadas:** el usuario aclaró que los 8 px que pedía son **entre cada tarjeta de la lista**; cada solicitud pasó a ser una tarjeta propia (sin la caja que las agrupaba).
+- **Paginación (aprobada por el usuario):** la lista compartida (`lista-detalle.ts`) muestra 8 por página con «1–8 de 20 · Página 1 de 3»; al cambiar de página abre la primera. Separación entre las dos tarjetas: 8 px. Pagina sobre lo ya cargado (máximo 500, el límite de las consultas). 134/134 pruebas, compilación correcta y revisado en claro y oscuro con 20 registros simulados.
+
+### Estados e historial en Cursos y Asesorías (26 nov) — migración 30 y frontend
+- **Pedido del usuario:** cambiar el estado de gestión, ver en la pantalla principal solo lo pendiente de confirmación y dejar lo confirmado en otra pestaña.
+- Pestañas: «Por confirmar» (pendiente, contactado — decisión de implementación: «contactado» sigue sin confirmar), «Confirmados» (matriculado; asesorías agendada o atendida) y «Cancelados» (aparte, para no mezclarlos con los confirmados).
+- Migración 30 (aplicada por el MCP), sin tablas nuevas y sin tocar el código del bot. Prueba [18](../supabase/tests/18_gestion_inscripciones_asesorias.sql): **6/6 OK**. 142/142 pruebas del frontend y compilación correcta.
+- Efecto en el bot: una inscripción cancelada, o una asesoría atendida o cancelada, deja de aparecerle a la persona en «Mis citas y trámites».
+
+### Tratamiento de datos (26 nov) — observaciones, sin cambios (requiere concepto jurídico)
+- El bot pide el número de documento **antes** de pedir la autorización.
+- El texto de autorización no enlaza una política de tratamiento, no identifica al responsable ni dice que, para datos de salud, la persona no está obligada a autorizar.
+- `bot_mensajes` guarda las conversaciones (incluidos síntomas) y no se encontró ninguna función que las borre.
+- Siguen pendientes: transferencia internacional (Supabase `us-east-1`, OpenAI, n8n), plazos de conservación y el repositorio público.
+
+### Bot: la autorización de datos va primero (26 nov) — migración 31
+- **Decisión del usuario:** cambiar el bot según las observaciones de tratamiento de datos.
+- Migración 31 `bot_autorizacion_primero` (aplicada por el MCP): en citas, inscripciones, asesorías y urgencias el primer paso es la autorización, antes del número de documento. Ya no se reutiliza la anterior: se pide en cada formulario (las personas conocidas la verán siempre).
+- Texto nuevo en `bot_texto_autorizacion`: responsable, datos y finalidad, aviso de dato sensible (salud: no está obligado a autorizar; asesorías: no está obligado a contar datos sensibles), derechos y teléfono. El enlace a la política aparece solo si se llena `bot_config.enlace_politica_datos` (hoy vacío).
+- Si en una urgencia no se autoriza, el rechazo recuerda el 123 y la línea 106.
+- Sin cambios: «Mis citas y trámites» (sigue pidiendo el documento para consultar), borrado de conversaciones y plazos de conservación.
+- Verificado: [prueba 19](../supabase/tests/19_bot_autorizacion_primero.sql) **10/10 OK**; pruebas 11 y 12 actualizadas al nuevo orden y repetidas (8/8 comprobaciones). Respaldo: [supabase/backups/20261126_bot_antes_de_31.sql](../supabase/backups/20261126_bot_antes_de_31.sql).
+
+### Confirmaciones automáticas por WhatsApp (2 dic) — migración 32, frontend y flujo de n8n
+- **Pedido del usuario:** que al confirmar desde el dashboard una cita sin especialista, a la persona le llegue sola la confirmación a WhatsApp.
+- **Decisiones del usuario:** al marcar «Agendada» el administrador escribe fecha, hora y profesional (la dirección sale sola); avisan la cita pendiente agendada, la asesoría agendada y el curso matriculado (la cancelación no); se cierra `revisar_inactividad` al público. No sabe si tiene acceso a Meta.
+- **Migración 32** `avisos_whatsapp` (aplicada por el MCP): bandeja de salida `agenda.avisos_whatsapp`; `admin_agendar_solicitud`, `admin_aviso`, `admin_reintentar_aviso`; para n8n (solo `service_role`) `bot_avisos_pendientes` y `bot_aviso_resultado`. Las funciones de estado ya no aceptan «agendada» sin datos (`schedule_required`). Reprogramar anula el aviso no enviado y crea otro; cancelar también anula. Sin reintento automático: un envío sin respuesta en 15 minutos queda «fallido» y se reintenta desde el dashboard. Nueva clave `bot_config.idioma_plantillas` = `es_CO`.
+- **Dashboard:** en Agenda pendiente y Asesorías, «Agendada» pide fecha, hora y profesional («Agendar y avisar» / «Reprogramar y avisar»); en Cursos se avisa que «Matriculado» envía WhatsApp; la ficha muestra la situación del mensaje (en cola, enviándose, enviado, falló + «Reintentar»).
+- **n8n:** archivo `Avisos de confirmacion.json` en la carpeta `flujo chatbot` (fuera del repositorio), **inactivo**: cada minuto toma los avisos, envía la plantilla y reporta el resultado. No contiene la clave de Supabase (usa una credencial «Supabase API» que hay que elegir al importarlo).
+- **Plantillas por crear en Meta** (categoría Utilidad, idioma español de Colombia `es_CO`, pie «Fundación Social Opciones»):
+  - `atencion_confirmada`: «Hola {{1}}, quedó confirmada tu atención de {{2}} para el {{3}} con {{4}}. Lugar: {{5}}. Si necesitas cambiarla, escríbenos por este chat.»
+  - `inscripcion_confirmada`: «Hola {{1}}, tu inscripción en {{2}} quedó confirmada. Pronto te compartiremos los detalles para comenzar. Si tienes dudas, escríbenos por este chat.»
+- **Verificado:** [prueba 20](../supabase/tests/20_avisos_whatsapp.sql) **10/10 OK** y prueba 18 repetida **6/6** (sin dejar datos); frontend 146/146 y compilación correcta; el flujo de inactividad siguió respondiendo 200 después de cerrar la función.
+- **No verificado:** el flujo no se ha importado ni ejecutado en n8n y no se ha enviado ningún mensaje real.
+- Ojo: mientras el flujo esté inactivo los avisos quedan «en cola» y **saldrán todos al activarlo**, incluso los de fechas pasadas. Antes de activarlo, revisar la cola.
+
+### Dirección de la sede en el WhatsApp (2 dic) — migración 33
+- **Pedido del usuario:** que el mensaje lleve la dirección de la fundación.
+- Toda atención en sede usa `bot_config.direccion_sede` (tomada del menú del bot: Sede Chapinero, Carrera 13 # 63-21, Oficina 207, Edificio Pasaje 63, Bogotá). Domicilio y virtual no cambian; los servicios para empresas añaden «o en las instalaciones de tu empresa». La plantilla de Meta no cambia (va en {{5}}). Si la sede se muda, cambiar esa clave y el menú del bot.
+- Verificado: [prueba 21](../supabase/tests/21_aviso_direccion_sede.sql), 5/5 casos correctos, sin dejar datos.
+
+### Revisión previa a producción (5 dic) — solo lectura, sin cambios en el sistema
+- El usuario informa que ya tiene la autorización de las plantillas de Meta y el host.
+- Compilación correcta (aviso: carga inicial 757 kB, presupuesto 500 kB) y 146/146 pruebas.
+- Supabase: migraciones hasta la 33 aplicadas; las dos Edge Functions activas; cola de avisos vacía; `enlace_politica_datos` vacío; registro público todavía activo; protección de contraseñas filtradas desactivada.
+- n8n: el archivo `Avisos de confirmacion.json` está con `active: false`; no se comprobó su estado dentro de n8n.
+- Los cambios desde el commit `f4fc492` (migraciones 30–33 y su frontend) siguen sin commit.
+
+### Preparación para HostGator (5 dic) — frontend
+- Plantillas `atencion_confirmada` e `inscripcion_confirmada`: activas en Meta (Utilidad, Spanish COL), según captura del usuario del 2 dic. Host elegido: HostGator.
+- Nuevo [web/public/.htaccess](../web/public/.htaccess) (se copia a la compilación): HTTPS, rutas de la aplicación, cabeceras de seguridad (CSP) y caché.
+- `angular.json`: `inlineCritical: false` en producción, porque insertaba código en línea que la CSP bloquea.
+- Verificado: compilación y carga de `/ingresar` en Chrome sin ventana con esa CSP, sin mensajes de consola. No probado en HostGator ni con sesión iniciada.
+
 ## Pendiente
+- Avisos por WhatsApp: comprobar el acceso a Meta, crear las dos plantillas, importar el flujo, elegir las credenciales, revisar la cola, activar y probar con un número propio.
+- Decidir si cancelar una cita o solicitud también debe avisar por WhatsApp.
+- Revisión jurídica del texto de autorización y redacción de la política de tratamiento; luego poner su enlace en `bot_config.enlace_politica_datos`.
+- Definir el nombre legal exacto del responsable (hoy «Fundacion Social Opciones», sin tilde, tomado de `bot_config.nombre_fundacion`) y el canal para ejercer derechos.
+- Plazo de conservación de `bot_mensajes` y borrado automático.
 - Verificado el 26 nov: el **registro público sigue activo** en Supabase (`disable_signup: false`). Desactivarlo en el panel (Authentication → «Allow new users to sign up»); las invitaciones no lo necesitan.
 - Publicar el sistema (hosting) y definir `APP_URL` / `ALLOWED_ORIGINS` en las dos Edge Functions para que los enlaces de invitación funcionen fuera del equipo local.
 - Urgencias, fase 2: aviso por WhatsApp o correo al llegar una urgencia (n8n); definir a quién y por dónde. Hoy solo se ve entrando al dashboard.
 - Urgencias: historial de cambios de estado (quién y cuándo atendió, tiempos de respuesta, «atendidas hoy»); requiere una tabla nueva.
-- Decidir si en «Agenda pendiente» el administrador puede escribir notas de la gestión y agendar directamente desde allí. (El cambio de estado ya está: migración 25.)
+- Decidir si en «Agenda pendiente» el administrador puede escribir notas libres de la gestión. (El estado y la fecha ya están: migraciones 25 y 32; no crea la cita en el calendario de un especialista.)
 - Decidir si la cancelación por WhatsApp pasa por `agenda.cancel` (hoy es una actualización directa en `bot_gestion`).
-- Revisar `revisar_inactividad()` (ejecutable sin sesión) con la persona que mantiene el bot.
+- Informar a la persona que mantiene el bot que `revisar_inactividad()` quedó solo para `service_role` (migración 32).
 - Las migraciones 09–21, las pruebas 03–10 y `supabase/backups/` anteriores no están en el repositorio (nunca se subieron); recuperarlas del equipo donde se crearon.
 - Confirmar con la prueba por WhatsApp cómo guarda el bot el tipo de asesoría (`servicio_id`).
 - Decidir si el administrador puede cambiar el estado de una solicitud de asesoría y escribir notas (la tabla ya tiene `estado` y `notas`).

@@ -2,12 +2,14 @@ import { inject, Service } from '@angular/core';
 import { FunctionsHttpError, type PostgrestError } from '@supabase/supabase-js';
 import { ErrorApi, ErrorConflicto, MENSAJES_AGENDA } from './errores';
 import {
+  Aviso,
   Bloqueo,
   Cita,
   ConteoGestion,
   CitaEspecialista,
   CitaPendiente,
   Cupo,
+  DatosAgenda,
   Curso,
   Especialidad,
   Especialista,
@@ -22,6 +24,7 @@ import {
   HorarioSemanal,
   Invitacion,
   Inscripcion,
+  OrigenAviso,
   ResumenEspecialista,
   ResumenInicio,
   ResumenUrgencias,
@@ -123,12 +126,13 @@ export class AgendaApi {
     return this.datos(await this.sb.rpc('admin_conteo_gestion')) as ConteoGestion;
   }
 
-  async cambiarEstadoInscripcion(id: number, estadoActual: EstadoInscripcion, estado: EstadoInscripcion): Promise<void> {
-    this.verificar(
-      this.datos(
-        await this.sb.rpc('admin_cambiar_estado_inscripcion', { p_id: id, p_estado_actual: estadoActual, p_estado: estado }),
-      ) as RespuestaRpc,
-    );
+  /** Devuelve si quedó en cola un WhatsApp de confirmación (solo al matricular con un número válido). */
+  async cambiarEstadoInscripcion(id: number, estadoActual: EstadoInscripcion, estado: EstadoInscripcion): Promise<boolean> {
+    const r = this.datos(
+      await this.sb.rpc('admin_cambiar_estado_inscripcion', { p_id: id, p_estado_actual: estadoActual, p_estado: estado }),
+    ) as RespuestaRpc & { aviso?: boolean };
+    this.verificar(r);
+    return r.aviso === true;
   }
 
   async cambiarEstadoAsesoria(id: number, estadoActual: EstadoSolicitud, estado: EstadoSolicitud): Promise<void> {
@@ -350,6 +354,30 @@ export class AgendaApi {
         await this.sb.rpc('admin_cambiar_estado_cita_pendiente', { p_id: id, p_estado_actual: estadoActual, p_estado: estado }),
       ) as RespuestaRpc,
     );
+  }
+
+  // ---------- Agendar y avisar por WhatsApp (las funciones exigen is_admin()) ----------
+  /** Marca «Agendada» una cita abierta o una asesoría. Devuelve si quedó en cola el WhatsApp de confirmación. */
+  async agendarSolicitud(id: number, tipo: 'cita' | 'servicio', estadoActual: EstadoSolicitud, datos: DatosAgenda): Promise<boolean> {
+    const r = this.datos(
+      await this.sb.rpc('admin_agendar_solicitud', {
+        p_id: id,
+        p_tipo: tipo,
+        p_estado_actual: estadoActual,
+        p_inicio: datos.inicio,
+        p_profesional: datos.profesional.trim(),
+      }),
+    ) as RespuestaRpc & { aviso?: boolean };
+    this.verificar(r);
+    return r.aviso === true;
+  }
+
+  async aviso(origen: OrigenAviso, id: number): Promise<Aviso | null> {
+    return this.datos(await this.sb.rpc('admin_aviso', { p_origen: origen, p_origen_id: id })) as Aviso | null;
+  }
+
+  async reintentarAviso(avisoId: number): Promise<void> {
+    this.verificar(this.datos(await this.sb.rpc('admin_reintentar_aviso', { p_id: avisoId })) as RespuestaRpc);
   }
 
   // ---------- Inicio del administrador (la función exige is_admin()) ----------

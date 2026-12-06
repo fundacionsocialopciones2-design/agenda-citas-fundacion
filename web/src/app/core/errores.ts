@@ -40,6 +40,10 @@ export const MENSAJES_AGENDA: Record<string, string> = {
   specialist_has_access: 'Este especialista ya tiene acceso.',
   invitation_not_found: 'No hay un enlace vigente para anular.',
   note_too_long: 'La nota es demasiado larga (máximo 500 caracteres).',
+  schedule_required: 'Para marcarla como agendada indica la fecha, la hora y el profesional.',
+  professional_required: 'Escribe quién atenderá (máximo 80 caracteres).',
+  invalid_date: 'Elige una fecha y hora futuras (máximo un año).',
+  notice_not_retryable: 'Este mensaje ya no se puede reintentar.',
   status_changed: 'El estado de esta solicitud cambió mientras la veías. Revísala de nuevo.',
 };
 

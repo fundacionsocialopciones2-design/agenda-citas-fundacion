@@ -13,6 +13,8 @@ Todos se ejecutan dentro de `web/` y exigen **Node 24.22** (`nvm use 24.22.0`; N
 - Sin lint ni formateo configurados (`prettier` está instalado, sin script).
 - El MCP de Angular CLI (`.mcp.json`) es la vía preferida para compilar y probar (`run_target`); el usuario espera que se consulten `get_best_practices` y `search_documentation` antes de escribir código Angular. A veces agota el tiempo al conectar: usar `npx ng` como alternativa.
 
+- Producción: HostGator (Apache). Se sube el contenido de `dist/web/browser`, incluido `.htaccess`. Si cambia el script en línea de `index.html` o se usa otro servidor externo (script, fuente o API), actualizar la CSP de `public/.htaccess`.
+
 ## Stack
 - Runtime/herramientas: Node 24.22 LTS, npm 11, TypeScript ~6.0 (modo estricto: `strict: true` declarado explícitamente; TS 6 ya lo activa por defecto)
 - Framework: Angular 22.2 — componentes standalone, zoneless, OnPush por defecto, señales; builder `@angular/build:application` (esbuild)

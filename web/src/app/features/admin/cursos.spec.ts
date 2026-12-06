@@ -46,6 +46,7 @@ async function renderizar(inscritos: Inscripcion[] = [inscripcion()]) {
   const api = {
     cursos: vi.fn().mockResolvedValue(CATALOGO),
     inscripciones: vi.fn().mockResolvedValue(inscritos),
+    aviso: vi.fn().mockResolvedValue(null),
     conteoGestion: vi.fn().mockResolvedValue({ inscripciones: { por_confirmar: 3, confirmados: 2, cancelados: 1 }, asesorias: { por_confirmar: 4, confirmados: 5, cancelados: 0 } }),
     cambiarEstadoInscripcion: vi.fn().mockResolvedValue(undefined),
   };

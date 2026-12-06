@@ -49,6 +49,7 @@ async function renderizar(solicitudes: SolicitudAsesoria[] = [solicitud()]) {
   const api = {
     asesorias: vi.fn().mockResolvedValue(CATALOGO),
     solicitudesAsesoria: vi.fn().mockResolvedValue(solicitudes),
+    aviso: vi.fn().mockResolvedValue(null),
     conteoGestion: vi.fn().mockResolvedValue({ inscripciones: { por_confirmar: 3, confirmados: 2, cancelados: 1 }, asesorias: { por_confirmar: 4, confirmados: 5, cancelados: 0 } }),
     cambiarEstadoAsesoria: vi.fn().mockResolvedValue(undefined),
   };
@@ -100,12 +101,12 @@ describe('Asesorias (administrador)', () => {
   it('cambia el estado desde el panel', async () => {
     const { html, api, fixture } = await renderizar();
     const select = html.querySelector<HTMLSelectElement>('#g-estado')!;
-    select.value = 'agendada';
+    select.value = 'contactado';
     select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
     html.querySelector<HTMLFormElement>('app-gestion-estado form')!.dispatchEvent(new Event('submit'));
     await vi.waitFor(() => expect(api.solicitudesAsesoria).toHaveBeenCalledTimes(2));
-    expect(api.cambiarEstadoAsesoria).toHaveBeenCalledWith(1, 'pendiente', 'agendada');
+    expect(api.cambiarEstadoAsesoria).toHaveBeenCalledWith(1, 'pendiente', 'contactado');
   });
 
   it('una solicitud sin documento no muestra un documento vacío', async () => {

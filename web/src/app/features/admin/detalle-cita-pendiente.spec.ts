@@ -29,7 +29,7 @@ const CITA: CitaPendiente = {
 };
 
 async function renderizar(cambiar = vi.fn().mockResolvedValue(undefined)) {
-  const api = { cambiarEstadoCitaPendiente: cambiar };
+  const api = { cambiarEstadoCitaPendiente: cambiar, agendarSolicitud: vi.fn().mockResolvedValue(true), aviso: vi.fn().mockResolvedValue(null) };
   const aviso = { open: vi.fn() };
   TestBed.configureTestingModule({
     providers: [
@@ -44,7 +44,7 @@ async function renderizar(cambiar = vi.fn().mockResolvedValue(undefined)) {
   await fixture.whenStable();
   fixture.detectChanges();
   const html = fixture.nativeElement as HTMLElement;
-  const select = () => html.querySelector<HTMLSelectElement>('#d-estado')!;
+  const select = () => html.querySelector<HTMLSelectElement>('#g-estado')!;
   const guardar = () => html.querySelector<HTMLButtonElement>('button[type="submit"]')!;
   const elegir = (valor: string) => {
     select().value = valor;
@@ -70,6 +70,27 @@ describe('DetalleCitaPendiente', () => {
     await vi.waitFor(() => expect(cambiada).toHaveBeenCalled());
     expect(api.cambiarEstadoCitaPendiente).toHaveBeenCalledWith(8, 'pendiente', 'contactado');
     expect(aviso.open).toHaveBeenCalledWith('Estado actualizado a «Contactado».', 'Cerrar', expect.anything());
+  });
+
+  it('«Agendada» pide fecha, hora y profesional, y avisa que el WhatsApp quedó en cola', async () => {
+    const { html, api, aviso, cambiada, guardar, elegir, fixture } = await renderizar();
+    elegir('agendada');
+    expect(guardar().textContent).toContain('Agendar y avisar');
+    expect(guardar().disabled).toBe(true);
+    const escribir = (id: string, valor: string) => {
+      const campo = html.querySelector<HTMLInputElement>(id)!;
+      campo.value = valor;
+      campo.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    escribir('#g-fecha', '2027-01-15');
+    escribir('#g-hora', '09:30');
+    escribir('#g-profesional', '  Dra. Prueba ');
+    guardar().click();
+    await vi.waitFor(() => expect(cambiada).toHaveBeenCalled());
+    expect(api.agendarSolicitud).toHaveBeenCalledWith(8, 'cita', 'pendiente', { inicio: '2027-01-15T14:30:00.000Z', profesional: 'Dra. Prueba' });
+    expect(api.cambiarEstadoCitaPendiente).not.toHaveBeenCalled();
+    expect(aviso.open).toHaveBeenCalledWith('Estado actualizado a «Agendada». El WhatsApp de confirmación quedó en cola.', 'Cerrar', expect.anything());
   });
 
   it('si falla, muestra un error sin texto crudo', async () => {

@@ -58,7 +58,7 @@ begin
     v_ficha_p := public.bot_nodo_resp('sal_mental')->>'cuerpo';
     v_ficha_o := public.bot_nodo_resp('odo_periodoncia')->>'cuerpo';
     -- Flujo completo por WhatsApp: paciente nuevo que elige a la 2.ª profesional (Orquídea)
-    foreach v_msg in array array['hola', '2', '3', '1', '9990001112', '1', '1', 'Prueba', 'Ficticia',
+    foreach v_msg in array array['hola', '2', '3', '1', '1', '9990001112', '1', 'Prueba', 'Ficticia',
                                  '1', '1', '2', '1', '1', '1']
     loop
       v_r := public.bot_responder(v_tel, v_msg, 'Prueba');

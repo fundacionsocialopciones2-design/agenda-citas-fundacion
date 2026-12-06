@@ -27,7 +27,7 @@ const SIN_FILTROS: FiltrosCitasPendientes = { servicioId: '', estado: '', busque
           <h1>Agenda pendiente</h1>
           <p>
             Personas que pidieron una cita por WhatsApp eligiendo ellas mismas el día y la hora, porque el servicio no tiene agenda en línea.
-            Hay que contactarlas para confirmar la cita y cambiar el estado de las que ya gestionaste.
+            Hay que contactarlas para confirmar la cita; al marcarla «Agendada» se le envía la confirmación por WhatsApp.
           </p>
         </div>
       </div>

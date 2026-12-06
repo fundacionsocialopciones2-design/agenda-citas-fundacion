@@ -4,6 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { AgendaApi } from '../../core/agenda.api';
 import { ETIQUETA_INSCRIPCION, EstadoInscripcion, Inscripcion } from '../../core/models';
 import { fechaHoraBogota } from '../../core/tiempo';
+import { AvisoWhatsapp } from './aviso-whatsapp';
 import { enlaceLlamada, enlaceWhatsApp, telefonoParaLlamar } from './contacto';
 import { GestionEstado } from './gestion-estado';
 import { destinoInscripcion } from './pestanas-gestion';
@@ -11,7 +12,7 @@ import { destinoInscripcion } from './pestanas-gestion';
 /** Panel con toda la información de una persona inscrita a un curso y el cambio de su estado. */
 @Component({
   selector: 'app-detalle-inscripcion',
-  imports: [MatButtonModule, MatIconModule, GestionEstado],
+  imports: [MatButtonModule, MatIconModule, GestionEstado, AvisoWhatsapp],
   host: { class: 'detalle-panel' },
   template: `
     @let i = inscripcion();
@@ -38,8 +39,10 @@ import { destinoInscripcion } from './pestanas-gestion';
       [etiquetas]="etiqueta"
       [destino]="destino"
       [guardar]="guardar"
+      avisaAl="matriculado"
       (cambiada)="cambiada.emit()"
     />
+    <app-aviso-whatsapp origen="inscripcion" [origenId]="i.id" [version]="i.estado" />
     <dl class="datos">
       @if (i.categoria) {
         <div><dt>Categoría</dt>
@@ -79,7 +82,10 @@ export class DetalleInscripcion {
   /** Mientras guarda, la pantalla no deja cambiar de registro. */
   readonly ocupado = computed(() => this.gestion()?.ocupado() ?? false);
 
-  protected readonly guardar = (actual: EstadoInscripcion, nuevo: EstadoInscripcion) => this.api.cambiarEstadoInscripcion(this.inscripcion().id, actual, nuevo);
+  protected readonly guardar = async (actual: EstadoInscripcion, nuevo: EstadoInscripcion) => {
+    const aviso = await this.api.cambiarEstadoInscripcion(this.inscripcion().id, actual, nuevo);
+    return nuevo === 'matriculado' ? aviso : undefined;
+  };
   protected readonly llamar = computed(() => enlaceLlamada(this.inscripcion()));
   protected readonly whatsapp = computed(() => enlaceWhatsApp(this.inscripcion()));
   protected readonly telefono = computed(() => telefonoParaLlamar(this.inscripcion()));

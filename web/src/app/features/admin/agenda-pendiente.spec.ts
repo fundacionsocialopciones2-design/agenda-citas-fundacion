@@ -54,6 +54,7 @@ async function renderizar(citas: CitaPendiente[] = [cita()], estadoInicial?: str
     serviciosCita: vi.fn().mockResolvedValue(CATALOGO),
     citasPendientes: vi.fn().mockResolvedValue(citas),
     cambiarEstadoCitaPendiente: vi.fn().mockResolvedValue(undefined),
+    aviso: vi.fn().mockResolvedValue(null),
   };
   TestBed.configureTestingModule({ providers: [{ provide: AgendaApi, useValue: api }, { provide: MatSnackBar, useValue: { open: vi.fn() } }] });
   const fixture = TestBed.createComponent(AgendaPendiente);
@@ -112,7 +113,7 @@ describe('AgendaPendiente (administrador)', () => {
 
   it('al guardar un estado en el panel vuelve a consultar sin quitar la lista', async () => {
     const { html, api, fixture } = await renderizar();
-    const select = html.querySelector<HTMLSelectElement>('#d-estado')!;
+    const select = html.querySelector<HTMLSelectElement>('#g-estado')!;
     select.value = 'contactado';
     select.dispatchEvent(new Event('change'));
     fixture.detectChanges();

@@ -28,7 +28,7 @@ const solicitud = (extra: Partial<SolicitudAsesoria> = {}): SolicitudAsesoria =>
 });
 
 function renderizar(s: SolicitudAsesoria): HTMLElement {
-  TestBed.configureTestingModule({ providers: [{ provide: AgendaApi, useValue: {} }, { provide: MatSnackBar, useValue: {} }] });
+  TestBed.configureTestingModule({ providers: [{ provide: AgendaApi, useValue: { aviso: async () => null } }, { provide: MatSnackBar, useValue: {} }] });
   const fixture = TestBed.createComponent(DetalleSolicitud);
   fixture.componentRef.setInput('solicitud', s);
   fixture.detectChanges();

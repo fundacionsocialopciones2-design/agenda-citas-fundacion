@@ -266,6 +266,27 @@ export interface FiltrosAsesorias {
   busqueda: string;
 }
 
+// ---------- Avisos por WhatsApp (bandeja de salida que envía n8n) ----------
+/** De dónde salió el aviso: cita abierta, solicitud de asesoría o inscripción a un curso. */
+export type OrigenAviso = 'cita' | 'servicio' | 'inscripcion';
+
+export type SituacionAviso = 'pendiente' | 'enviando' | 'enviado' | 'fallido';
+
+/** El último aviso vigente de un registro (admin_aviso). */
+export interface Aviso {
+  id: number;
+  estado: SituacionAviso;
+  creado: string;
+  enviado_en: string | null;
+}
+
+/** Lo que el administrador escribe al marcar «Agendada». */
+export interface DatosAgenda {
+  /** Instante ISO. */
+  inicio: string;
+  profesional: string;
+}
+
 // ---------- Agenda pendiente (citas «abiertas» que el bot guarda cuando no puede agendar en línea) ----------
 /** Un servicio de salud del menú del bot (admin_servicios_cita). `agenda_en_linea` = tiene especialistas con horario. */
 export interface ServicioCita {

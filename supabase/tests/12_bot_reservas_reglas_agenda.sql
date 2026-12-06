@@ -39,13 +39,13 @@ begin
   set local role service_role;
   begin
     -- A. Paciente nuevo agenda Psicología con Orquídea por WhatsApp
-    foreach v_msg in array array['hola', '2', '3', '1', v_doc, '1', '1', 'Prueba', 'Ficticia',
+    foreach v_msg in array array['hola', '2', '3', '1', '1', v_doc, '1', 'Prueba', 'Ficticia',
                                  '1', '1', '2', '1', '1', '1']
     loop
       v_a := v_a || coalesce(public.bot_responder(v_tel, v_msg, 'Prueba')->>'texto', '');
     end loop;
     -- B. El mismo paciente agenda OTRA cita de Psicología (la regla «una por especialidad» no aplica al bot)
-    foreach v_msg in array array['hola', '2', '3', '1', v_doc, '1', '2', '1', '1', '1']
+    foreach v_msg in array array['hola', '2', '3', '1', '1', v_doc, '1', '2', '1', '1', '1']
     loop
       v_b := v_b || coalesce(public.bot_responder(v_tel, v_msg, 'Prueba')->>'texto', '');
     end loop;
@@ -80,7 +80,7 @@ begin
                                           'fecha', (v_slot at time zone 'America/Bogota')::date,
                                           'inicio', v_slot, 'especialista_id', c.orquidea,
                                           'especialista', 'Orquídea Chaparro')));
-    insert into t_out values ('a15', v_a[15]), ('b10', v_b[10]), ('r3', v_r3::text), ('r3b', v_r3b::text),
+    insert into t_out values ('a15', v_a[15]), ('b10', v_b[11]), ('r3', v_r3::text), ('r3b', v_r3b::text),
                              ('ocup', v_ocup::text), ('rep', v_rep::text), ('rep_x', v_rep_x::text),
                              ('gp', (v_gp->'form'->'horas')::text), ('fg', v_fg->'r'->>'encabezado'),
                              ('pid', v_pid::text), ('cita_a', v_cita_a::text), ('cita_b', v_cita_b::text);
