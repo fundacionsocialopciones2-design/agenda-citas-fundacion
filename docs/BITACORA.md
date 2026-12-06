@@ -370,7 +370,11 @@ Código: `core/` (modelos, sesión, guards, acceso a datos), `shared/` (marco, e
 - `angular.json`: `inlineCritical: false` en producción, porque insertaba código en línea que la CSP bloquea.
 - Verificado: compilación y carga de `/ingresar` en Chrome sin ventana con esa CSP, sin mensajes de consola. No probado en HostGator ni con sesión iniciada.
 
+- Commit `2a837d6` en la rama `produccion`. Paquete para subir: `web/dist/agenda-hostgator.zip` (no va al repositorio).
+- Limpieza de datos de prueba: el usuario eligió borrar sin copia y quitar la cuenta de especialista de prueba, pero la ejecución del SQL fue rechazada en la confirmación. **No se borró nada.**
+
 ## Pendiente
+- Limpiar los datos de prueba antes de abrir (citas, pacientes, solicitudes, inscripciones, mensajes, sesión, invitación, auditoría y la cuenta `+prueba`).
 - Avisos por WhatsApp: comprobar el acceso a Meta, crear las dos plantillas, importar el flujo, elegir las credenciales, revisar la cola, activar y probar con un número propio.
 - Decidir si cancelar una cita o solicitud también debe avisar por WhatsApp.
 - Revisión jurídica del texto de autorización y redacción de la política de tratamiento; luego poner su enlace en `bot_config.enlace_politica_datos`.
