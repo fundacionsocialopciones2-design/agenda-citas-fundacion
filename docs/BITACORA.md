@@ -373,8 +373,65 @@ Código: `core/` (modelos, sesión, guards, acceso a datos), `shared/` (marco, e
 - Commit `2a837d6` en la rama `produccion`. Paquete para subir: `web/dist/agenda-hostgator.zip` (no va al repositorio).
 - Limpieza de datos de prueba: el usuario eligió borrar sin copia y quitar la cuenta de especialista de prueba, pero la ejecución del SQL fue rechazada en la confirmación. **No se borró nada.**
 
+### Primer aviso por WhatsApp enviado (5 dic)
+- El usuario importó y activó el flujo «Avisos de confirmacion» en n8n (Docker en su equipo) y marcó «Agendada» una cita pendiente.
+- Primer intento: n8n no llegaba a Supabase (`ECONNABORTED`, 20 s); los registros no mostraban ninguna petición de n8n desde las 7:09 p. m. y Docker no respondía. Tras reiniciar Docker Desktop, el aviso 12 (`atencion_confirmada`) pasó a «enviado» en el primer intento, con identificador de Meta. La entrega en el teléfono no se comprobó desde aquí.
+- n8n corre en el equipo del usuario: si se apaga o Docker falla, el chatbot y los avisos se detienen (los avisos esperan en cola). Pendiente decidir dónde alojarlo en producción.
+
+### Segunda revisión para producción (8 dic) — solo lectura, sin cambios en el sistema
+- Supabase: cola de avisos vacía (4 avisos en total, ninguno pendiente); siguen los datos de prueba (10 citas, 4 pacientes, 213 mensajes del bot, cuenta `+prueba`); `enlace_politica_datos` vacío; protección de contraseñas filtradas desactivada; Edge Functions activas (no se puede comprobar desde aquí si tienen `APP_URL`/`ALLOWED_ORIGINS`).
+- n8n: los tres flujos usan el número de Meta con id `1403532702835082` (no se sabe si es el de prueba o el definitivo). «Chatbot fundacion» e «Chatbot inactividad» llevan la clave secreta de Supabase escrita en el flujo; «Avisos de confirmacion» usa una credencial.
+- Riesgos nuevos anotados: plan Free de Supabase sin copias de seguridad y con pausa por inactividad; la app de Meta debe estar en modo «Live» (pide URL de política de privacidad) y el token de WhatsApp debe ser permanente (usuario del sistema), no el temporal de 24 h.
+- Lista de pasos entregada al usuario en el chat.
+- n8n irá en el VPS de HostGator (VPS OCI NVMe 2, en línea), según el usuario.
+- Limpieza de datos de prueba: el usuario aprobó la lista (citas, pacientes, solicitudes, inscripciones, mensajes, sesión, avisos, invitación abierta, auditoría y cuenta `+prueba`; el Dr. Darío Campos se conserva sin cuenta). La ejecución por el MCP fue **rechazada** dos veces por la confirmación del conector (sin reglas de permisos que lo bloquearan); el usuario ejecutó el mismo SQL en el SQL Editor de Supabase.
+- **Verificado después del borrado:** citas, pacientes, solicitudes, inscripciones, mensajes, sesiones, avisos, invitaciones y auditoría en 0; 1 usuario y 1 perfil (administradora); 9 especialistas (ninguno con cuenta), 40 horarios, 69 nodos y 17 claves de configuración del bot intactos.
+- Dominio `fundacionsocialopciones.org`: vencido el 15 oct, en `redemptionPeriod` desde el 25 nov (registrado por Wix/Tucows; DNS en Wix). Recuperable solo con la cuenta de Wix del practicante anterior, a la que nadie tiene acceso; estimado hasta ~25 dic. Le toca a la fundación (representante legal, soporte de Wix). Entrega del proyecto: viernes 11 dic.
+- **Decisión del usuario:** el dashboard irá en **Vercel** (no en HostGator); el VPS de HostGator aloja solo n8n. Propuesta para n8n sin dominio propio: `bot.108-174-154-252.sslip.io` con Caddy y certificado HTTPS automático (se descartó ngrok por la cuenta y los límites del plan gratis). Pendiente: `vercel.json` equivalente al `.htaccess` (rutas y cabeceras CSP) y que la app de Meta esté en modo «Live».
+- El sábado 9–12 del Dr. Darío Campos (migración 14) ya no tiene la cita que impedía quitarlo; no se tocó, queda para decisión del usuario.
+
+### Revisión del VPS de HostGator para n8n (9 dic) — solo lectura desde fuera, sin credenciales
+- VPS OCI NVMe 2 (Monterrey, 1 vCPU, 2 GB RAM, 50 GB), IP `108.174.154.252`, SSH en el puerto `22022` con `root`; backup del VPS **apagado**.
+- n8n ya instalado y respondiendo en `http://108.174.154.252` (puerto 80, **sin HTTPS**: la contraseña viaja sin cifrar, cookie `secure:false`). En el 443 responde un proxy con «404» (no sirve n8n). El 5678 no está expuesto. La cuenta de dueño ya está creada (`showSetupOnFirstLoad:false`).
+- n8n anuncia la URL `n8n.vpsco-2155166.vpshostgator.com`, pero ese nombre **no existe en DNS**: no sirve para webhooks.
+- HostGator no ofrece MCP ni API para administrar el VPS. Vías posibles: SSH con clave (panel «Claves SSH») y la API pública de n8n (clave de API creada en n8n). n8n trae activo su propio módulo MCP.
+- Plan de migración entregado en el chat; nada se cambió en el VPS ni en n8n.
+
+### n8n en el VPS: HTTPS, zona horaria y swap (9 dic)
+- Acceso por SSH con clave dedicada (`~/.ssh/hostgator_vps`, sin frase; la pública se agregó en «Claves SSH» del panel). Instalación en `/opt/n8n-traefik`: Docker Compose con Traefik, n8n principal + worker (modo cola), Postgres 15 y Redis. n8n 3.4.2, AlmaLinux 9.9.
+- Copias previas en `/root/backups` del VPS: `docker-compose.yml.bak-20261209` y `db_n8n-20261209.sql.gz` (mismo servidor, no protegen si el VPS falla).
+- Cambios en el compose: dominio `bot.108-174-154-252.sslip.io` (sustituye al nombre inexistente de HostGator), `N8N_PROTOCOL=https`, `N8N_SECURE_COOKIE=true`, zona horaria `America/Bogota` (estaba `America/Sao_Paulo`), quitado el acceso HTTP por IP, redirección 80→443, `chmod 600` al compose. Swap de 1 GB (`/swapfile`, en `/etc/fstab`).
+- Verificado desde fuera: `https://bot.108-174-154-252.sslip.io` responde 200 con certificado válido (Let's Encrypt), `http` redirige (302) a https, cookie `secure:true`. Contenedores arriba.
+- Costo adicional: ninguno.
+- Pendiente: importar los 3 flujos, crear credenciales (Supabase, Meta, OpenAI), apagar los flujos del n8n local, cambiar la URL del webhook en Meta, activar el backup del panel, rotar la clave secret de Supabase, cambiar la contraseña de `root`.
+
+### Flujos importados al n8n del VPS (9 dic) — inactivos
+- Copias limpias en `flujo chatbot\produccion\` (fuera del repo): «Chatbot fundacion» y «Chatbot inactividad» tenían la clave `sb_secret_` escrita en los encabezados `apikey` y `Authorization`; en las copias esos nodos usan la credencial «Supabase API». Los originales no se tocaron.
+- Con el conector MCP de n8n se crearon los 3 flujos desde código del SDK (mismo comportamiento y mismo número de Meta `1403532702835082`): `Chatbot inactividad` (u6SxCKRHyIpkh57v), `Chatbot fundacion` (zZrEvBRXiRfEge65), `Avisos de confirmacion` (EW0IEnPGMjFA3BB6). Nombres de nodos acortados (sin sufijos «1»/«2»). Quedan en el proyecto personal del dueño, con `active: false`.
+- Verificado: los 3 existen, ninguno activo; conexiones de «Avisos de confirmacion» correctas (envío → «Marcar enviado» / «Marcar fallido»).
+- La instancia no tiene ninguna credencial: hay que crear «Supabase API», «WhatsApp account» (WhatsApp API) y «WhatsApp OAuth account» y elegirlas en los nodos. Los valores los pone el usuario en n8n.
+- Pendiente: crear credenciales, apagar los flujos del n8n local, activar los del VPS, comprobar el webhook en Meta, probar con un número propio y rotar la clave secret de Supabase.
+- El usuario creó las 3 credenciales en el n8n del VPS (`Supabase account`, `WhatsApp account`, `WhatsApp OAuth account`; tipos correctos, verificado por lista). Los valores no se pueden leer ni verificar desde aquí.
+- Prueba de la clave de Supabase (9 dic, 10:17 p. m. hora Colombia): con la cola de avisos vacía (0 filas en `agenda.avisos_whatsapp`), se ejecutó una vez «Avisos de confirmacion» a mano. `bot_avisos_pendientes` respondió 200 con lista vacía y el flujo terminó sin enviar nada. Como esa función solo la ejecuta `service_role`, la credencial «Supabase account» es una clave secret válida. WhatsApp sigue sin probarse.
+- **Cambio a producción (9 dic, ~10:31 p. m. hora Colombia):** el usuario apagó los flujos del n8n local; se publicaron (activaron) los 3 flujos en el VPS, todos con estado `activated` y sin errores de activación. Verificado en los registros: «Chatbot inactividad» y «Avisos de confirmacion» se ejecutan cada minuto (ejecuciones 2–7) y terminan bien; 0 ejecuciones con error. No se envió ningún WhatsApp (cola vacía).
+- **Prueba con número propio (9 dic, 10:36 p. m.):** el usuario escribió «Hola» y el bot respondió. En n8n del VPS: ejecución 14 por webhook (WhatsApp Trigger → bot_responder → «Enviar respuesta» exitoso, con identificador de mensaje de Meta) y ejecuciones 15–16 (actualizaciones de estado, descartadas por el filtro). Es decir, Meta ya entrega al webhook del VPS (el disparador lo registró al activar) y el token de WhatsApp envía. No hizo falta cambiar la URL a mano en Meta.
+- **Sigue sin verificar:** el aviso de confirmación (plantilla `atencion_confirmada`) con una cita real.
+- **Aviso de confirmación verificado (9 dic, 11:25 p. m.):** el usuario confirmó una cita y el aviso 16 (`atencion_confirmada`) pasó a «enviado» con identificador de Meta, 1 intento, sin error. Tardó ~60 s en salir porque el flujo revisaba la cola una vez por minuto (el envío en sí, <1 s). Se cambió el disparador de «Avisos de confirmacion» a **cada 15 segundos** (nodo renombrado «Cada 15 segundos») y se republicó; verificado en los registros (ejecuciones a :03, :18, :33, :48), sin errores del worker. Retraso esperado ahora: 0–15 s. La recepción en el teléfono no se comprobó desde aquí. «Chatbot inactividad» sigue cada minuto.
+- **Clave secret rotada y backup activado (10 dic, ~4:30 a. m. UTC):** el usuario dice haber rotado la clave `sb_secret_` y activado el backup del VPS en HostGator. Verificado después: los 3 flujos siguen corriendo sin errores 401/403 (15 ejecuciones en 3 min, todas terminadas) y una ejecución manual de «Avisos de confirmacion» (ejecución 240) respondió 200 de Supabase con la credencial actual. No se pudo comprobar desde aquí que la clave vieja ya esté borrada ni el estado del backup.
+- El usuario ya cambió la contraseña de `root` del VPS (no pasó por Claude). Por decisión suya no se desactivó el acceso SSH por contraseña: el servidor sigue aceptando clave y contraseña. Memoria del VPS justa (~600 MB disponibles y ~490 MB de swap en uso).
+- Credenciales asignadas por MCP a los 10 nodos que las usan (verificado leyendo los 3 flujos); siguen inactivos. Pendiente: probar que las claves funcionan, apagar el n8n local, activar en el VPS y comprobar el webhook de Meta.
+
+### Frontend a Vercel (14 dic) — preparación
+- Decisión vigente: dashboard en **Vercel, plan Hobby (gratis)**, importado desde el repositorio de GitHub con *Root Directory* `web`. Hay MCP oficial de Vercel (`mcp.vercel.com`), pero no hace falta: el despliegue se hace importando el repositorio y la verificación desde aquí (curl, navegador sin ventana, MCP de Supabase). Aviso dado al usuario: Hobby es para uso personal/no comercial; la fundación decide.
+- `web/vercel.json` (nuevo): `npm ci` + `npm run build`, salida `dist/web/browser`, reescritura de toda ruta a `index.html` (Vercel sirve primero los archivos que existen), las mismas cabeceras que tenía `.htaccess` (CSP, nosniff, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`) y caché: archivos con hash un año `immutable`, el resto `no-cache`.
+- CSP: el hash del script del modo oscuro depende de los finales de línea. En Git (y en Vercel) `index.html` está en LF → `sha256-npmMo…` (el de la CSP); en este equipo se compila con CRLF → `sha256-alzy…`. La CSP lleva los dos. Hallazgo: el paquete para HostGator compilado aquí el 5 dic llevaba el hash CRLF, es decir, con ese `.htaccess` el script del modo oscuro habría quedado bloqueado (no llegó a publicarse).
+- `web/package.json`: `engines.node = 24.x` (Angular 22 exige Node 24). `web/public/.htaccess` eliminado (Vercel no lo usa y lo publicaría como archivo); sus reglas están en `vercel.json` y en el historial de Git. `web/CLAUDE.md` actualizado.
+- Verificado: compilación de producción limpia en este equipo (solo la advertencia conocida de presupuesto, 757 kB); el `.htaccess` ya no sale en `dist`.
+- Pendiente: push del usuario; importar en Vercel; en Supabase Auth poner la URL de Vercel como *Site URL* y en *Redirect URLs*; secretos `APP_URL`/`ALLOWED_ORIGINS` de `admin-users` e `invitacion-especialista`; verificar en producción (rutas, cabeceras, consola, inicio de sesión, recuperación por correo, invitación y aviso de WhatsApp).
+
 ## Pendiente
-- Limpiar los datos de prueba antes de abrir (citas, pacientes, solicitudes, inscripciones, mensajes, sesión, invitación, auditoría y la cuenta `+prueba`).
+- ~~Limpiar los datos de prueba antes de abrir~~ — hecho el 8 dic (ver «Segunda revisión para producción»).
+- Decidir si se quita el sábado 9–12 del Dr. Darío Campos y darle acceso con su correo real (enlace de invitación).
 - Avisos por WhatsApp: comprobar el acceso a Meta, crear las dos plantillas, importar el flujo, elegir las credenciales, revisar la cola, activar y probar con un número propio.
 - Decidir si cancelar una cita o solicitud también debe avisar por WhatsApp.
 - Revisión jurídica del texto de autorización y redacción de la política de tratamiento; luego poner su enlace en `bot_config.enlace_politica_datos`.

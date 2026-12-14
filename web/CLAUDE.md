@@ -13,7 +13,7 @@ Todos se ejecutan dentro de `web/` y exigen **Node 24.22** (`nvm use 24.22.0`; N
 - Sin lint ni formateo configurados (`prettier` está instalado, sin script).
 - El MCP de Angular CLI (`.mcp.json`) es la vía preferida para compilar y probar (`run_target`); el usuario espera que se consulten `get_best_practices` y `search_documentation` antes de escribir código Angular. A veces agota el tiempo al conectar: usar `npx ng` como alternativa.
 
-- Producción: HostGator (Apache). Se sube el contenido de `dist/web/browser`, incluido `.htaccess`. Si cambia el script en línea de `index.html` o se usa otro servidor externo (script, fuente o API), actualizar la CSP de `public/.htaccess`.
+- Producción: **Vercel** (plan Hobby), proyecto importado desde GitHub con *Root Directory* `web`; cada push a `main` despliega. `vercel.json` fija instalación/compilación/salida (`dist/web/browser`), la reescritura de rutas a `index.html`, la CSP y demás cabeceras, y la caché (archivos con hash, un año; el resto `no-cache`). Node 24 viene de `engines` en `package.json`. Si cambia el script en línea de `index.html` o se usa otro servidor externo (script, fuente o API), actualizar la CSP de `vercel.json`. El hash del script se calcula con finales de línea **LF** (como queda en Git y en Vercel); la CSP lleva también el hash con CRLF para compilaciones hechas en Windows. n8n corre aparte, en el VPS de HostGator.
 
 ## Stack
 - Runtime/herramientas: Node 24.22 LTS, npm 11, TypeScript ~6.0 (modo estricto: `strict: true` declarado explícitamente; TS 6 ya lo activa por defecto)
